@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>膝屈伸計數小幫手</title>
+<style>
+:root{
+  --bg:#f2f6f7; --card:#fff; --ink:#12262d; --mute:#51656c; --line:#d3dfe2;
+  --accent:#0b7285; --accent-d:#095c6c; --accent-soft:#e2f2f5;
+  --good:#1b7a36; --good-soft:#e2f3e7; --warn:#a64b06; --warn-soft:#fdeed8;
+  --bad:#b42318; --bad-soft:#fde7e4;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1{font-size:1.35rem;margin:0}
+h2{font-size:1.2rem;margin:0 0 6px}
+h3{font-size:1.02rem;margin:18px 0 6px}
+p{margin:6px 0}
+.sub{color:var(--mute);font-size:.9rem}
+.hint{color:var(--mute);font-size:.9rem}
+.wrap{max-width:1120px;margin:0 auto;padding:12px 14px 40px}
+.top{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font-size:.88rem;font-weight:600;background:#e5ecee;color:var(--mute)}
+.chip.good{background:var(--good-soft);color:var(--good)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+
+.layout{display:block}
+@media (min-width:760px){
+  .layout{display:grid;grid-template-columns:minmax(300px,46%) minmax(0,1fr);gap:18px;align-items:start}
+  .left{position:sticky;top:10px}
+}
+@media (max-height:520px){ .top .sub{display:none} h1{font-size:1.1rem} }
+
+/* 畫面 */
+.stage{position:relative;width:100%;aspect-ratio:var(--ar,16/9);background:#0b1316;border-radius:16px;overflow:hidden}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.guide{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;text-align:center;color:#cfe0e4;padding:16px;font-size:.95rem}
+.hudtop{position:absolute;top:8px;left:8px;right:8px;display:flex;gap:8px;justify-content:space-between;pointer-events:none}
+.pill{background:rgba(8,18,22,.78);color:#fff;border-radius:999px;padding:4px 14px;font-weight:700;font-size:clamp(.85rem,2.2vw,1.1rem)}
+.hudcenter{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.7);pointer-events:none;text-align:center}
+.hudcenter .big{font-size:clamp(3rem,16vw,7rem);font-weight:800;line-height:1}
+.hudcenter .mid{font-size:clamp(1rem,3vw,1.5rem);font-weight:700}
+.hudbar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;padding:8px;background:linear-gradient(transparent,rgba(0,0,0,.6))}
+.hudbar .btn{min-height:56px;flex:1;font-size:clamp(.9rem,2.4vw,1.1rem)}
+.hudbar .tapbtn{flex:2.2;background:var(--accent);color:#fff;border-color:#2fb4cc}
+.hudbar .tapbtn b{display:block;font-size:1.6em;line-height:1}
+.progress{position:absolute;left:0;right:0;bottom:0;height:8px;background:rgba(255,255,255,.2)}
+.progress i{display:block;height:100%;width:0;background:#3cc3dc}
+.banner{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(180,83,9,.94);color:#fff;border-radius:12px;padding:8px 12px;font-size:.92rem;display:none}
+.banner.show{display:block}
+body.mode-formal .banner{bottom:96px}
+.camrow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.camrow .btn{flex:1;min-width:130px}
+.lights{display:flex;gap:6px;margin-top:8px}
+.light{flex:1;text-align:center;border-radius:10px;padding:5px 4px;background:#e5ecee;color:var(--mute);font-size:.9rem;font-weight:600}
+.light.on{background:var(--good-soft);color:var(--good)}
+.light.off{background:var(--bad-soft);color:var(--bad)}
+.light::before{content:"● ";}
+
+/* 全螢幕測試 */
+body.testing{overflow:hidden}
+body.testing .top,body.testing .right,body.testing .camrow,body.testing .lights{display:none}
+body.testing .wrap{padding:0;max-width:none}
+body.testing .layout{display:block}
+body.testing .left{position:fixed;inset:0;z-index:50;background:#000;display:flex;align-items:center;justify-content:center}
+body.testing .stage{width:min(100vw,calc(100dvh * var(--arn,1.7778)));border-radius:0}
+
+/* 按鈕與表單 */
+.btn{min-height:52px;padding:10px 18px;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.good{background:var(--good);border-color:var(--good);color:#fff}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.ghost{background:transparent}
+.btn.small{min-height:42px;padding:6px 14px;font-size:.92rem}
+.btn.block{display:block;width:100%}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #7cc4d2;outline-offset:2px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{flex:1;min-width:76px;min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font:inherit;font-weight:700;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+label.lb{display:block;font-weight:700;margin:14px 0 4px}
+input[type=text],input[type=number],textarea,select{width:100%;font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+textarea{min-height:76px;resize:vertical}
+.check{display:flex;gap:12px;align-items:flex-start;padding:10px 4px;border-bottom:1px solid #edf2f3;cursor:pointer}
+.check:last-child{border-bottom:0}
+.check input{width:24px;height:24px;flex:none;margin-top:3px;accent-color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.callout{border-radius:14px;padding:12px 14px;margin:12px 0;font-size:.95rem}
+.callout.warn{background:var(--warn-soft);color:#5c2c03}
+.callout.good{background:var(--good-soft);color:#14501f}
+.callout.bad{background:var(--bad-soft);color:#7a1810}
+.callout.info{background:var(--accent-soft);color:#0a4b59}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.row2{grid-template-columns:1fr}}
+
+/* 步驟列 */
+.steps{display:flex;gap:6px;margin-bottom:12px}
+.steps button{flex:1;min-width:0;padding:8px 2px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:.86rem;font-weight:700;color:var(--mute);cursor:pointer;line-height:1.25}
+.steps button b{display:block;font-size:1.05rem}
+.steps button[aria-current="step"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.steps button.done:not([aria-current="step"]){background:var(--good-soft);border-color:#b9dfc3;color:var(--good)}
+.panel[hidden]{display:none}
+
+/* 標準示意 */
+.zonebar{position:relative;height:34px;border-radius:10px;background:#e8eef0;overflow:hidden;margin:10px 0 2px}
+.zonebar i{position:absolute;top:0;bottom:0}
+.zonebar .zf{background:#bfe3c9}.zonebar .ze{background:#f7d9b0}
+.zonebar .zr{top:auto;height:8px;bottom:0;background:var(--accent)}
+.zonelab{display:flex;justify-content:space-between;font-size:.78rem;color:var(--mute)}
+
+/* 結果 */
+.big3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin:10px 0}
+.big3 div{background:#f1f6f7;border-radius:14px;padding:10px 4px}
+.big3 b{display:block;font-size:2rem;line-height:1.15}
+.big3 span{font-size:.85rem;color:var(--mute)}
+.verdict{border-radius:14px;padding:10px 14px;font-weight:700;margin:8px 0}
+.verdict.good{background:var(--good-soft);color:var(--good)}
+.verdict.warn{background:var(--warn-soft);color:var(--warn)}
+.chart{width:100%;height:210px;display:block}
+.chips2{display:flex;flex-wrap:wrap;gap:8px}
+.chips2 label{display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:999px;padding:7px 14px;background:#fff;cursor:pointer;font-size:.95rem}
+.chips2 input{width:20px;height:20px;accent-color:var(--accent)}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:center}
+th{color:var(--mute);font-weight:700;font-size:.85rem}
+.tablewrap{overflow-x:auto}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#12262d;color:#fff;padding:10px 18px;border-radius:999px;font-size:.95rem;z-index:99;display:none;max-width:90vw;text-align:center}
+.toast.show{display:block}
+details summary{cursor:pointer;font-weight:700;padding:8px 0}
+.foot{color:var(--mute);font-size:.82rem;margin-top:18px}
+.sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>膝屈伸計數小幫手</h1>
+      <p class="sub">手機橫放、拍床邊側面。影像只在這支手機上即時運算，不錄影、不存影像、不上傳。</p>
+    </div>
+    <div class="chips"><span class="chip" id="chipLock">規則：尚未鎖定</span><span class="chip" id="chipWhere">第 1 次・第 1 回合</span></div>
+  </div>
+
+  <div class="layout">
+    <!-- 左：畫面 -->
+    <div class="left">
+      <div class="stage" id="stage">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div class="guide" id="guide">
+          <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12.5" rx="2.5"/><circle cx="12" cy="12.2" r="3.4"/><path d="M4 18.5 8 15"/></svg>
+          <span>把手機橫放固定在床邊，<br>再按下面的「開啟鏡頭」</span>
+        </div>
+        <div class="hudtop" id="hudTop" hidden><div class="pill" id="hudState"></div><div class="pill" id="hudAngle"></div></div>
+        <div class="hudcenter" id="hudCenter" hidden></div>
+        <div class="hudbar" id="hudBar" hidden>
+          <button class="btn" id="btnUndo">撤銷一次</button>
+          <button class="btn tapbtn" id="btnTap">按一下＝數一次<b id="tapN">0</b></button>
+          <button class="btn good" id="btnDone">做完了</button>
+          <button class="btn danger" id="btnBad">不舒服，停止</button>
+        </div>
+        <div class="progress" id="calBar" hidden><i id="calBarI"></i></div>
+        <div class="banner" id="banner"></div>
+      </div>
+      <div class="camrow">
+        <button class="btn primary" id="btnCam">開啟鏡頭</button>
+        <button class="btn" id="btnSwitch" disabled>換前後鏡頭</button>
+      </div>
+      <div class="lights" aria-label="三個關節是否看得到">
+        <div class="light" id="lgH">髖</div><div class="light" id="lgK">膝</div><div class="light" id="lgA">踝</div>
+      </div>
+      <p class="hint" id="camMsg" style="margin:6px 0 0"></p>
+    </div>
+
+    <!-- 右：步驟 -->
+    <div class="right">
+      <nav class="steps" id="steps" aria-label="步驟">
+        <button data-step="1"><b>①</b>準備</button>
+        <button data-step="2"><b>②</b>校正</button>
+        <button data-step="3"><b>③</b>測試</button>
+        <button data-step="4"><b>④</b>結果</button>
+        <button data-step="5"><b>⑤</b>總覽</button>
+      </nav>
+
+      <!-- ① 準備 -->
+      <section class="panel" id="p1">
+        <div class="card">
+          <h2>基本資料</h2>
+          <label class="lb" for="pid">研究代碼（不要填姓名）</label>
+          <input type="text" id="pid" autocomplete="off" placeholder="例如 C01">
+          <label class="lb">要測哪一隻腿？（整個研究固定同一側）</label>
+          <div class="seg" id="segSide"><button data-v="L">左腿</button><button data-v="R">右腿</button></div>
+          <label class="lb">現在是第幾次測試？</label>
+          <div class="seg" id="segSession"><button data-v="1">第 1 次</button><button data-v="2">第 2 次</button><button data-v="3">第 3 次</button></div>
+          <label class="lb">這是第幾回合？（每次測試 2 回合）</label>
+          <div class="seg" id="segRound"><button data-v="1">第 1 回合</button><button data-v="2">第 2 回合</button></div>
+          <label class="lb">這一回合最多做幾下？</label>
+          <div class="seg" id="segTarget"><button data-v="15">15</button><button data-v="20">20</button><button data-v="25">25</button><button data-v="30">30</button></div>
+          <p class="hint">這只是上限。長輩累了可以少做、提早結束。</p>
+        </div>
+
+        <div class="card">
+          <h2>今天的情況</h2>
+          <label class="lb">上次測試之後，長輩不舒服有沒有超過 24 小時？</label>
+          <div class="seg" id="segDisc"><button data-v="no">沒有（或這是第 1 次）</button><button data-v="yes">有</button></div>
+          <div class="callout warn" id="discWarn" hidden>本次先暫緩，不要測試。建議請家屬聯絡醫療或居家照護人員評估。</div>
+          <label class="lb" for="pre">測試前狀況（疼痛、疲勞、配合度）</label>
+          <textarea id="pre" placeholder="例如：沒有疼痛、有點累、配合度好"></textarea>
+          <label class="lb" for="cond">拍攝條件（光線、背景、床單顏色、衣著、手機位置與高度）</label>
+          <textarea id="cond" placeholder="例如：日光燈、淺色床單、手機離床邊約 80 公分、放在床墊高度"></textarea>
+        </div>
+
+        <div class="card">
+          <h2>開始前請確認（每次測試勾一次）</h2>
+          <div id="checks"></div>
+        </div>
+        <button class="btn primary block" id="to2">下一步：校正</button>
+      </section>
+
+      <!-- ② 校正 -->
+      <section class="panel" id="p2" hidden>
+        <div class="card" id="calBox">
+          <h2>讓程式認識這位長輩的動作範圍</h2>
+          <p>請長輩慢慢做 2～3 次完整的屈伸（腳跟滑出去、再滑回來）。程式會記下膝蓋最彎和最直的角度，自動訂出「算一次」的標準。</p>
+          <button class="btn primary block" id="btnCal" disabled>開始校正（30 秒）</button>
+          <p class="hint" id="calHint">要先開啟鏡頭，並選好研究代碼與哪一隻腿。</p>
+          <div id="calResult" hidden>
+            <h3>校正結果</h3>
+            <p id="calText"></p>
+            <div class="zonebar" id="zoneBar"><i class="zf" id="zF"></i><i class="ze" id="zE"></i><i class="zr" id="zR"></i></div>
+            <div class="zonelab"><span>0°（很彎）</span><span>膝蓋角度</span><span>180°（全直）</span></div>
+            <p class="hint">綠色＝算「彎」的範圍，橘色＝算「伸直」的範圍，藍線＝剛剛量到的活動範圍。要先彎、再伸直、再彎回來，才算一次。</p>
+            <div class="callout warn" id="calWarn" hidden></div>
+          </div>
+        </div>
+
+        <div class="card" id="tuneBox" hidden>
+          <h2>試做看看</h2>
+          <p>按「開始試做」，請長輩做幾下，看程式數得對不對（試做不會存檔）。</p>
+          <button class="btn block" id="btnPractice">開始試做</button>
+          <p class="hint" style="margin-top:10px">試做之後，如果覺得：</p>
+          <div class="row2">
+            <button class="btn small" id="btnLoose">常常漏數 → 放寬一點</button>
+            <button class="btn small" id="btnTight">常常多數 → 嚴格一點</button>
+          </div>
+          <p class="hint">每按一次調整 5°。調整完可以再試做一次。</p>
+          <button class="btn small ghost" id="btnRecal" style="margin-top:6px">重新校正</button>
+        </div>
+
+        <div class="card" id="lockBox" hidden>
+          <h2>確認並鎖定</h2>
+          <p>鎖定後，正式測試時就不能再改標準，這樣前後每一回合的算法都一樣，結果才公平。</p>
+          <button class="btn good block" id="btnLock">確認並鎖定</button>
+        </div>
+
+        <div class="card" id="lockedBox" hidden>
+          <h2>✔ 已鎖定</h2>
+          <p id="lockedText"></p>
+          <button class="btn primary block" id="to3">下一步：開始測試</button>
+          <button class="btn small ghost" id="btnUnlock" style="margin-top:10px">需要重新設定標準…</button>
+        </div>
+      </section>
+
+      <!-- ③ 測試 -->
+      <section class="panel" id="p3" hidden>
+        <div class="callout bad">
+          <b>出現下列情形請立刻停止：</b>尖銳疼痛、疼痛變多、很累、呼吸不舒服、頭暈、表情或動作看起來不舒服、長輩要求停下來，或你、家屬、照顧者覺得不安全。緊急狀況請撥 119。
+        </div>
+        <div class="card">
+          <h2 id="p3title">第 1 次・第 1 回合</h2>
+          <p class="hint">測試中畫面不會顯示程式的次數，請你自己數，用遙控器按一下就記一次。</p>
+
+          <label class="check"><input type="checkbox" id="ckWarm"><span>已請長輩暖身：慢慢滑動腳跟幾下（不計入回合）</span></label>
+          <label class="check"><input type="checkbox" id="ckFrame"><span>已確認膝蓋彎起來、伸直兩個端點時，髖、膝、踝都還在畫面裡</span></label>
+
+          <label class="lb" for="setupMin">架設手機花了幾分鐘？</label>
+          <input type="number" id="setupMin" min="0" step="1" inputmode="numeric" placeholder="開始第一回合時會自動算，也可以自己改">
+
+          <h3>藍牙遙控器（用來按「數一次」，避免碰到手機）</h3>
+          <p class="hint">先在手機的藍牙設定配對遙控器。按下面的按鈕，再按一下遙控器，聽到「嗶」就設定好了。</p>
+          <button class="btn small" id="btnRemote">測試／設定遙控器</button>
+          <p class="hint" id="remoteStat"></p>
+
+          <div id="gate" class="callout info" hidden></div>
+          <button class="btn primary block" id="btnFormal" disabled style="min-height:60px;font-size:1.1rem">開始這一回合（倒數 3 秒）</button>
+          <p class="hint" id="restNote"></p>
+        </div>
+      </section>
+
+      <!-- ④ 結果 -->
+      <section class="panel" id="p4" hidden>
+        <div id="emptyPost" class="card"><h2>還沒有要填寫的回合</h2><p>做完一個回合後，會自動來到這裡。</p></div>
+
+        <div id="postBox" hidden>
+          <div class="card">
+            <h2>這回合做完了，請填記錄</h2>
+            <p class="hint" id="postInfo"></p>
+
+            <label class="lb" for="typed">你自己數的總次數是幾下？</label>
+            <input type="number" id="typed" min="0" step="1" inputmode="numeric">
+            <p class="hint" id="typedNote"></p>
+
+            <label class="lb" for="reason">這一回合怎麼結束的？</label>
+            <select id="reason">
+              <option value="">請選擇</option>
+              <option>做完預定次數</option>
+              <option>長輩累了，提前結束</option>
+              <option>長輩不舒服（疼痛、頭暈、呼吸不適等）</option>
+              <option>長輩要求停止</option>
+              <option>我或照顧者覺得有安全疑慮</option>
+              <option>設備或畫面出問題</option>
+              <option>其他</option>
+            </select>
+
+            <label class="lb">這一回合，髖、膝、踝三個點有沒有全程看得見？（中途不用重新架設）</label>
+            <p class="hint" id="autoSee"></p>
+            <div class="seg" id="segSee"><button data-v="是">有，全程看得見</button><button data-v="否">沒有</button></div>
+            <div id="seeWhy" hidden>
+              <label class="lb">看不見的原因（可複選）</label>
+              <div class="chips2" id="seeChips">
+                <label><input type="checkbox" value="被棉被或衣物擋住">被棉被或衣物擋住</label>
+                <label><input type="checkbox" value="光線太暗或太亮">光線太暗或太亮</label>
+                <label><input type="checkbox" value="姿勢或角度不好">姿勢或角度不好</label>
+                <label><input type="checkbox" value="手機被碰到或位置跑掉">手機被碰到或位置跑掉</label>
+                <label><input type="checkbox" value="其他">其他</label>
+              </div>
+            </div>
+
+            <label class="lb">架設手機、程式辨識、記錄這三件事順利嗎？</label>
+            <div class="seg" id="segSteps"><button data-v="是">順利</button><button data-v="否">有遇到困難</button></div>
+            <p class="hint">第四件事「匯出」：回合儲存後，按「下載紀錄表」就算完成。</p>
+
+            <label class="lb" for="notes">補充說明（現場觀察、遇到的困難，選填）</label>
+            <textarea id="notes"></textarea>
+            <div class="callout warn" id="postMsg" hidden></div>
+            <button class="btn primary block" id="btnSave" style="margin-top:10px">儲存，並看結果</button>
+            <button class="btn small ghost" id="btnDiscard" style="margin-top:8px">這一回合不要了（捨棄）</button>
+          </div>
+        </div>
+
+        <div id="resultBox" hidden>
+          <div class="card">
+            <h2 id="resTitle">這回合的結果</h2>
+            <div class="big3">
+              <div><b id="rMan">0</b><span>你數的</span></div>
+              <div><b id="rAi">0</b><span>程式數的</span></div>
+              <div><b id="rDiff">0</b><span>差幾下（程式－你）</span></div>
+            </div>
+            <div class="verdict" id="rVerdict"></div>
+            <canvas class="chart" id="chartRound" aria-label="這回合膝蓋角度曲線"></canvas>
+            <p class="hint">藍線＝膝蓋角度；▼＝程式數到的一次；｜＝你按的一次；虛線＝算一次的標準。</p>
+            <div id="causeBox">
+              <h3>如果有差，主要原因是什麼？（可複選）</h3>
+              <div class="chips2" id="causeChips">
+                <label><input type="checkbox" value="1">關節看不見或被擋住</label>
+                <label><input type="checkbox" value="2">動作沒伸到「伸直標準」</label>
+                <label><input type="checkbox" value="3">還沒彎回去就又伸出去</label>
+                <label><input type="checkbox" value="4">抖動被多數了</label>
+                <label><input type="checkbox" value="5">其他</label>
+              </div>
+              <label class="lb" for="causeNote">說明（選填）</label>
+              <textarea id="causeNote"></textarea>
+            </div>
+          </div>
+          <div class="card">
+            <h2>最後一步：下載紀錄表</h2>
+            <p>按下面的按鈕，把目前所有回合的紀錄存成表格檔（Excel 可以打開）。這樣整個流程才算完成。</p>
+            <button class="btn good block" id="btnDl1">下載紀錄表</button>
+            <p class="hint" id="restNote2"></p>
+            <button class="btn primary block" id="btnNext" style="margin-top:10px">回到準備，做下一回合</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ⑤ 總覽 -->
+      <section class="panel" id="p5" hidden>
+        <div class="card">
+          <h2>目前的結果</h2>
+          <div class="tablewrap">
+            <table><thead><tr><th>次-回合</th><th>你數的</th><th>程式</th><th>差</th><th>看得見</th><th>可用</th><th>流程</th></tr></thead>
+            <tbody id="rows"><tr><td colspan="7" class="hint">還沒有紀錄</td></tr></tbody></table>
+          </div>
+          <div id="judge" style="margin-top:12px"></div>
+          <p class="hint">「可用回合」＝三個點全程看得見，而且程式與你數的差距不超過你數的 10%（至少可以差 1 下）。判斷標準是暫定的，請與指導教授確認。</p>
+        </div>
+
+        <div class="card">
+          <h2>動作範圍（每次的活動角度）</h2>
+          <div id="romBox" class="hint">還沒有紀錄</div>
+        </div>
+
+        <div class="card">
+          <h2>這一次測試的總結</h2>
+          <p class="hint" id="sumLabel"></p>
+          <textarea id="summary" placeholder="例如：兩個回合都順利完成；沒有中止"></textarea>
+        </div>
+
+        <div class="card">
+          <h2>存檔與備份</h2>
+          <button class="btn good block" id="btnDl2">下載紀錄表</button>
+          <details style="margin-top:8px"><summary>備份、還原、清除</summary>
+            <p class="hint">紀錄只存在這支手機的瀏覽器裡。換手機或清除瀏覽器資料前，請先備份。</p>
+            <button class="btn block" id="btnBackup">存一份備份檔</button>
+            <label class="lb" for="fileRestore">從備份檔還原</label>
+            <input type="file" id="fileRestore" accept="application/json,.json">
+            <button class="btn small danger" id="btnClear" style="margin-top:14px">清除這支手機上的所有紀錄</button>
+          </details>
+        </div>
+      </section>
+
+      <p class="foot" id="foot"></p>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ================= 固定設定（對應論文附錄三，使用者不需要調整） ================= */
+const APP_VERSION = "5.0";
+const MP_VERSION = "tasks-vision@0.10.14";
+const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const LEGS = { L:[23,25,27], R:[24,26,28] };
+const MIN_VIS = 0.5;       // 三個點都要看得夠清楚，這張畫面才採用
+const DEBOUNCE = 150;      // 角度要在「彎」或「伸」的範圍停留 150 毫秒才算
+const MIN_CYCLE = 0.4;     // 一次完整屈伸至少 0.4 秒，太快視為抖動
+const SMOOTH = 0.5;        // 角度平滑係數
+const CAL_SEC = 30;        // 校正時間
+const REST_SEC = 300;      // 回合間建議休息 5 分鐘
+const MAX_SEC = 600;       // 一回合最長 10 分鐘（安全上限）
+const LOSS_MIN_MS = 300;
+const DEF_FLEX = 110, DEF_EXT = 155;
+const CHECK_ITEMS = [
+  "已通過倫理審查；長輩本人與家屬都同意了。照顧者只負責安全，不數次數、不協助動作。",
+  "今天長輩的狀況適合測試，沒有明顯疼痛或不適，也沒有動作禁忌。",
+  "長輩可以自己用力、不靠別人或另一隻腳幫忙，主動彎曲和伸直膝蓋。",
+  "已告訴長輩：可以隨時停下來；有尖銳疼痛要馬上說。",
+  "家屬或照顧者站在長輩較弱的一側保護，不入鏡、不擋住腿。",
+  "手機橫放、固定好，位置、距離、角度都固定；畫面只拍到下肢（髖到腳），沒有拍到臉。",
+  "腿沒有被床單、棉被、床欄或照護用品擋住。",
+  "測試中，手機畫面不給長輩和照顧者看（以免影響動作和計數）。"
+];
+const CAUSES = ["", "關節看不見或被擋住", "動作沒伸到伸直標準", "還沒彎回去就又伸出去", "抖動被多數了", "其他"];
+
+/* ================= 小工具 ================= */
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const localStr = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+" "+pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());
+const stamp = d => d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+"-"+pad(d.getHours())+pad(d.getMinutes());
+const fmtTime = s => { s = Math.max(0, Math.floor(s)); return pad(Math.floor(s/60))+":"+pad(s%60); };
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const esc = v => String(v == null ? "" : v).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const csvCell = v => { v = String(v == null ? "" : v); return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+const fx = (v,d) => (v == null || !Number.isFinite(v)) ? "" : v.toFixed(d == null ? 1 : d);
+const median = a => { a = a.filter(Number.isFinite).sort((x,y)=>x-y); const n = a.length; return n ? (n%2 ? a[(n-1)/2] : (a[n/2-1]+a[n/2])/2) : NaN; };
+const fnv = str => { let h = 0x811c9dc5; for (let i=0;i<str.length;i++){ h ^= str.charCodeAt(i); h = Math.imul(h,0x01000193)>>>0; } return h.toString(16).padStart(8,"0"); };
+function lsGet(k, def){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch(e){ return def; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } }
+let toastH = null;
+function toast(msg, ms){ const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastH); toastH = setTimeout(() => t.classList.remove("show"), ms || 3000); }
+let actx = null;
+function unlockAudio(){ try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch(e){} }
+function beep(freq, sec){
+  try { unlockAudio(); if (!actx) return; const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = freq || 880; g.gain.value = 0.12; o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + (sec || 0.12)); } catch(e){}
+}
+function vib(ms){ if (navigator.vibrate) { try { navigator.vibrate(ms); } catch(e){} } }
+
+/* ================= 核心運算 ================= */
+function angleAt(a,b,c){
+  const v1x=a[0]-b[0], v1y=a[1]-b[1], v2x=c[0]-b[0], v2y=c[1]-b[1];
+  const m = Math.hypot(v1x,v1y)*Math.hypot(v2x,v2y);
+  if (!m) return NaN;
+  return Math.acos(clamp((v1x*v2x+v1y*v2y)/m, -1, 1))*180/Math.PI;
+}
+/* 彎 → 伸 → 再彎回來，才算一次 */
+function createCounter(getCfg){
+  let s;
+  const init = t0 => ({ t0, armed:false, reachedE:false, inFc:false, fSince:null, eSince:null, exc:null, wasF:false,
+    min:Infinity, peak:-Infinity, peakT:0, zone:"M", count:0, events:[], rejected:0 });
+  const api = {
+    reset(t0){ s = init(t0); },
+    interrupt(){ s.fSince = null; s.eSince = null; s.inFc = false; },
+    get count(){ return s.count; }, get events(){ return s.events; }, get rejected(){ return s.rejected; },
+    get zone(){ return s.zone; },
+    step(ang, now){
+      const cfg = getCfg(), deb = cfg.debounce;
+      const inF = ang <= cfg.flex, inE = ang >= cfg.ext;
+      s.zone = inF ? "F" : (inE ? "E" : "M");
+      if (inF) { if (s.fSince == null) s.fSince = now; s.wasF = true; }
+      else { if (s.wasF) { if (s.exc == null) s.exc = now; s.wasF = false; } s.fSince = null; s.inFc = false; }
+      if (inE) { if (s.eSince == null) s.eSince = now; } else s.eSince = null;
+      if (s.armed) { if (ang < s.min) s.min = ang; if (ang > s.peak) { s.peak = ang; s.peakT = now; } }
+      if (s.armed && !s.reachedE && s.eSince != null && now - s.eSince >= deb) s.reachedE = true;
+      let ev = null;
+      if (inF && !s.inFc && now - s.fSince >= deb) {
+        s.inFc = true;
+        if (s.armed && s.reachedE) {
+          const cyc = (s.fSince - (s.exc == null ? s.fSince : s.exc)) / 1000;
+          if (cyc >= cfg.minCycle) {
+            s.count++;
+            ev = { n:s.count, time:(s.fSince - s.t0)/1000, rom:s.peak - s.min, cycle:cyc };
+            s.events.push(ev);
+          } else s.rejected++;
+          s.reachedE = false;
+        }
+        s.exc = null; s.armed = true; s.min = ang; s.peak = ang; s.peakT = now;
+      }
+      return ev;
+    }
+  };
+  api.reset(0);
+  return api;
+}
+function createLoss(){
+  let start = null, episodes = 0, longest = 0;
+  const close = ts => { const g = ts - start; if (g >= LOSS_MIN_MS) episodes++; if (g > longest) longest = g; start = null; };
+  return { reset(){ start = null; episodes = 0; longest = 0; },
+    update(ts, ok){ if (!ok) { if (start == null) start = ts; } else if (start != null) close(ts); },
+    finish(ts){ if (start != null) close(ts); },
+    get episodes(){ return episodes; }, get longest(){ return longest; } };
+}
+
+/* ================= 狀態與儲存 ================= */
+const K_STATE = "kneeSimple.v5.state", K_ROUNDS = "kneeSimple.v5.rounds", K_LOCK = "kneeSimple.v5.lock",
+      K_SESS = "kneeSimple.v5.sessions", K_DISC = "kneeSimple.v5.discards";
+const S = Object.assign({ pid:"", side:"", session:1, round:1, target:15, flex:DEF_FLEX, ext:DEF_EXT, calInfo:null, adj:0, remoteKeys:[], step:1 }, lsGet(K_STATE, {}));
+let L = lsGet(K_LOCK, { locked:false, time:"", id:"", params:null, calInfo:null, history:[] });
+let rounds = lsGet(K_ROUNDS, []);
+let sessions = lsGet(K_SESS, {});
+let discards = lsGet(K_DISC, []);
+const saveState = () => lsSet(K_STATE, S);
+const saveLock = () => lsSet(K_LOCK, L);
+const saveRounds = () => { if (!lsSet(K_ROUNDS, rounds)) toast("警告：這支手機的儲存空間不足，請立刻下載紀錄表。", 6000); };
+const saveSess = () => lsSet(K_SESS, sessions);
+const saveDisc = () => lsSet(K_DISC, discards);
+function sess(n){
+  n = n || S.session;
+  if (!sessions[n]) sessions[n] = { pre:"", cond:"", setupMin:"", disc:"", summary:"", tries:0, fails:0, camAt:0, checks:CHECK_ITEMS.map(() => false) };
+  const s = sessions[n];
+  if (!s.checks || s.checks.length !== CHECK_ITEMS.length) s.checks = CHECK_ITEMS.map(() => false);
+  return s;
+}
+const rule = () => (L.locked && L.params) ? L.params : { flex:S.flex, ext:S.ext };
+const flowOk = r => r.steps_ok === "是" && r.exported === true;
+
+/* ================= 執行期變數 ================= */
+const video = $("video"), cv = $("overlay"), ctx = cv.getContext("2d");
+let stream = null, running = false, landmarker = null, delegateUsed = "", mpMod = null, loopId = 0, lastTs = 0, lastTl = 0;
+let facing = "environment", wakeLock = null, camInfo = { w:0, h:0 };
+let sm = null, curLeg = "L", vis = [0,0,0], seeOk = false;
+const rc = createCounter(() => ({ flex:rule().flex, ext:rule().ext, debounce:DEBOUNCE, minCycle:MIN_CYCLE }));
+const loss = createLoss();
+let mode = "idle";                 // idle | cal | practice | count | formal
+let cal = null, cdH = null, pending = null, lastSaved = null, restUntil = 0, practiceStart = 0;
+const T = { t0:0, taps:[], tapSrc:[], series:{t:[],a:[]}, lastSample:-1e9, frames:0, ok:0, visSum:[0,0,0], visN:0, startLocal:"", startMs:0 };
+
+/* ================= 畫面切換 ================= */
+function showStep(n){
+  S.step = n; saveState();
+  for (let i = 1; i <= 5; i++) $("p"+i).hidden = (i !== n);
+  document.querySelectorAll("#steps button").forEach(b => {
+    const k = +b.dataset.step;
+    if (k === n) b.setAttribute("aria-current","step"); else b.removeAttribute("aria-current");
+    b.classList.toggle("done", (k === 2 && L.locked) || (k === 4 && !!lastSaved && !pending));
+  });
+  refresh();
+  window.scrollTo({ top:0, behavior:"smooth" });
+}
+function setMode(m){
+  mode = m;
+  document.body.classList.toggle("testing", m === "formal" || m === "count");
+  document.body.classList.toggle("mode-formal", m === "formal");
+  refresh();
+}
+
+/* ================= 即時畫面更新 ================= */
+function refresh(){
+  // 標題晶片
+  const chipL = $("chipLock");
+  chipL.textContent = L.locked ? "規則：已鎖定 ✔" : "規則：尚未鎖定";
+  chipL.className = "chip " + (L.locked ? "good" : "warn");
+  $("chipWhere").textContent = "第 " + S.session + " 次・第 " + S.round + " 回合";
+  $("p3title").textContent = "第 " + S.session + " 次・第 " + S.round + " 回合";
+  // 鏡頭區
+  $("guide").hidden = running;
+  $("btnSwitch").disabled = !running || mode !== "idle";
+  $("btnCam").textContent = running ? "關閉鏡頭" : "開啟鏡頭";
+  $("btnCam").disabled = mode !== "idle";
+  const ls = { lgH:0, lgK:1, lgA:2 };
+  for (const id in ls) { const el = $(id); const on = running && vis[ls[id]] >= MIN_VIS; el.className = "light " + (running ? (on ? "on" : "off") : ""); }
+  // HUD
+  $("hudTop").hidden = !(mode === "cal" || mode === "practice" || mode === "formal");
+  $("hudBar").hidden = mode !== "formal";
+  $("calBar").hidden = mode !== "cal";
+  // 步驟 1
+  document.querySelectorAll("#segSide button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === S.side));
+  document.querySelectorAll("#segSession button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === S.session));
+  document.querySelectorAll("#segRound button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === S.round));
+  document.querySelectorAll("#segTarget button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === S.target));
+  const ss = sess();
+  document.querySelectorAll("#segDisc button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === ss.disc));
+  $("discWarn").hidden = ss.disc !== "yes";
+  // 步驟 2
+  renderCal();
+  // 步驟 3
+  renderGate();
+  // 步驟 5 小標
+  $("sumLabel").textContent = "第 " + S.session + " 次測試（記在目前選的這一次）";
+  $("foot").textContent = "程式版本 " + APP_VERSION + "（簡易版）・姿態模型庫 " + MP_VERSION + "・本工具為研究用的影像估測，不是醫療器材，數值未經臨床驗證。";
+}
+
+function renderChecks(){
+  const ss = sess();
+  $("checks").innerHTML = CHECK_ITEMS.map((t,i) => '<label class="check"><input type="checkbox" data-i="'+i+'"'+(ss.checks[i] ? " checked" : "")+'><span>'+esc(t)+'</span></label>').join("");
+  $("checks").querySelectorAll("input").forEach(el => el.addEventListener("change", () => { sess().checks[+el.dataset.i] = el.checked; saveSess(); renderGate(); }));
+}
+function syncFields(){
+  $("pid").value = S.pid;
+  const ss = sess();
+  $("pre").value = ss.pre; $("cond").value = ss.cond; $("setupMin").value = ss.setupMin; $("summary").value = ss.summary;
+  renderChecks();
+}
+
+function renderCal(){
+  const canCal = running && S.pid.trim() && S.side && mode === "idle" && !L.locked;
+  $("calBox").hidden = L.locked;
+  $("btnCal").disabled = !canCal;
+  $("btnCal").textContent = S.calInfo ? "重新校正（30 秒）" : "開始校正（30 秒）";
+  $("calHint").textContent = canCal ? "準備好就按下去，然後請長輩開始做動作。" : "要先開啟鏡頭，並在「① 準備」填好研究代碼、選好哪一隻腿。";
+  const has = !!S.calInfo && !L.locked;
+  $("calResult").hidden = !S.calInfo;
+  const small = !!(S.calInfo && S.calInfo.tooSmall);
+  $("tuneBox").hidden = !has || small;
+  $("lockBox").hidden = !has || small;
+  $("lockedBox").hidden = !L.locked;
+  if (S.calInfo) {
+    const c = S.calInfo;
+    if (c.tooSmall) {
+      $("calText").textContent = "這次只量到約 " + Math.max(0, Math.round(c.range)) + "° 的活動範圍，太小了，不足以訂標準。";
+      $("calWarn").hidden = false;
+      $("calWarn").textContent = "請確認：三個點的燈都亮、長輩真的有動作、沒有被擋住，然後再校正一次。如果調整後仍然不行，代表這位長輩在目前的拍攝條件下不適合進入正式測試，請把原因記下來。";
+      $("zoneBar").style.display = "none";
+    } else {
+      $("zoneBar").style.display = "";
+      $("calText").textContent = "程式看到膝蓋大約在 " + Math.round(c.min) + "° ～ " + Math.round(c.max) + "° 之間活動。算一次的標準：彎到 " + S.flex + "° 以下 → 伸到 " + S.ext + "° 以上 → 再彎回來。";
+      const pc = v => clamp(v/180*100, 0, 100) + "%";
+      $("zF").style.left = "0"; $("zF").style.width = pc(S.flex);
+      $("zE").style.left = pc(S.ext); $("zE").style.width = (100 - clamp(S.ext/180*100,0,100)) + "%";
+      $("zR").style.left = pc(c.min); $("zR").style.width = clamp((c.max - c.min)/180*100, 0, 100) + "%";
+      if (c.guard) { $("calWarn").hidden = false; $("calWarn").textContent = "活動範圍只有約 " + Math.round(c.range) + "°，兩個標準被拉開到至少 10°。長輩要接近自己的最大伸直才會被算到，可能會漏數，請用「試做」確認。"; }
+      else $("calWarn").hidden = true;
+    }
+  }
+  if (L.locked) $("lockedText").textContent = "彎到 " + L.params.flex + "° 以下、伸到 " + L.params.ext + "° 以上、再彎回來，算一次。鎖定時間：" + L.time + "（規則編號 " + L.id + "）。";
+  $("btnPractice").textContent = mode === "practice" ? "停止試做" : "開始試做";
+  $("btnPractice").disabled = !running || (mode !== "idle" && mode !== "practice");
+}
+
+function gateIssues(){
+  const out = [], ss = sess();
+  if (!running) out.push("先按畫面下方的「開啟鏡頭」");
+  else if (!landmarker) out.push("程式還在載入，請稍等");
+  if (!S.pid.trim()) out.push("到「① 準備」填研究代碼");
+  if (!S.side) out.push("到「① 準備」選哪一隻腿");
+  if (!L.locked) out.push("先完成「② 校正」並鎖定標準");
+  if (ss.disc === "") out.push("到「① 準備」回答「上次測試後不舒服有沒有超過 24 小時」");
+  if (ss.disc === "yes") out.push("上次不舒服超過 24 小時，本次要暫緩");
+  const left = ss.checks.filter(x => !x).length;
+  if (left) out.push("「① 準備」的確認清單還有 " + left + " 項沒勾");
+  if (!$("ckWarm").checked) out.push("勾選「已暖身」");
+  if (!$("ckFrame").checked) out.push("勾選「兩端都在畫面裡」");
+  if (running && !seeOk) out.push("目前髖、膝、踝要三個燈都亮（看得到）");
+  return out;
+}
+function renderGate(){
+  const g = gateIssues(), el = $("gate");
+  el.hidden = g.length === 0;
+  el.innerHTML = g.length ? "<b>還差一點：</b><br>" + g.map(x => "・" + esc(x)).join("<br>") : "";
+  $("btnFormal").disabled = g.length > 0 || mode !== "idle";
+}
+
+/* ================= 鏡頭與模型 ================= */
+function layout(){
+  const W = video.videoWidth, H = video.videoHeight; if (!W || !H) return;
+  cv.width = W; cv.height = H;
+  $("stage").style.setProperty("--ar", W + "/" + H);
+  $("stage").style.setProperty("--arn", String(W / H));
+}
+async function loadModel(){
+  $("camMsg").textContent = "正在載入辨識程式…（第一次需要連網，約數 MB）";
+  if (!mpMod) mpMod = await import(CDN + "/vision_bundle.mjs");
+  const fileset = await mpMod.FilesetResolver.forVisionTasks(CDN + "/wasm");
+  const make = delegate => mpMod.PoseLandmarker.createFromOptions(fileset, {
+    baseOptions:{ modelAssetPath:MODEL_URL, delegate }, runningMode:"VIDEO", numPoses:1,
+    minPoseDetectionConfidence:0.4, minPosePresenceConfidence:0.4, minTrackingConfidence:0.4 });
+  try { landmarker = await make("GPU"); delegateUsed = "GPU"; }
+  catch(e){ landmarker = await make("CPU"); delegateUsed = "CPU"; }
+  lastTs = 0;
+}
+async function startCam(){
+  if (!window.isSecureContext && location.protocol !== "file:") { $("camMsg").textContent = "這個網址不是 https，手機會擋住鏡頭。"; return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $("camMsg").textContent = "這個瀏覽器不能使用鏡頭，請改用 Chrome 或 Safari。"; return; }
+  $("btnCam").disabled = true;
+  try {
+    stopStream();
+    $("camMsg").textContent = "請在跳出的視窗按「允許」使用相機…";
+    stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:facing }, width:{ ideal:1920 }, height:{ ideal:1080 }, frameRate:{ ideal:30 } }, audio:false });
+    const st = stream.getVideoTracks()[0].getSettings();
+    camInfo = { w:st.width || 0, h:st.height || 0, facing };
+    video.srcObject = stream;
+    await new Promise(res => { if (video.readyState >= 1) res(); else video.onloadedmetadata = () => res(); });
+    await video.play();
+    layout();
+    if (!landmarker) {
+      try { await loadModel(); }
+      catch(e){ throw new Error("辨識程式載入失敗。第一次使用需要連上網路。（" + (e && (e.message || e.name)) + "）"); }
+    }
+    try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request("screen"); } catch(e){}
+    $("camMsg").textContent = "";
+    running = true; startLoop();
+    const ss = sess(); if (!ss.camAt) { ss.camAt = Date.now(); saveSess(); }
+  } catch(err){
+    const denied = err && (err.name === "NotAllowedError" || err.name === "SecurityError");
+    $("camMsg").textContent = denied ? "相機被拒絕了。請按網址列左邊的圖示，允許使用相機，再重新整理頁面。" : ("開不起來：" + (err && (err.message || err.name)));
+    stopStream();
+  } finally { $("btnCam").disabled = false; refresh(); }
+}
+function stopStream(){
+  running = false; loopId++;
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (video.srcObject) video.srcObject = null;
+  if (wakeLock) { try { wakeLock.release(); } catch(e){} wakeLock = null; }
+  try { ctx.clearRect(0, 0, cv.width, cv.height); } catch(e){}
+  sm = null; vis = [0,0,0]; seeOk = false;
+}
+function closeCam(){
+  if (mode === "cal") cancelCal();
+  if (mode === "practice") stopPractice();
+  stopStream(); $("camMsg").textContent = "鏡頭已關閉。"; refresh();
+}
+function startLoop(){
+  const id = ++loopId;
+  const useVfc = "requestVideoFrameCallback" in HTMLVideoElement.prototype;
+  let lastT = -1;
+  const onVF = () => { if (id !== loopId) return; try { processFrame(); } catch(e){ console.error(e); } video.requestVideoFrameCallback(onVF); };
+  const onRAF = () => { if (id !== loopId) return;
+    if (video.readyState >= 2 && video.currentTime !== lastT) { lastT = video.currentTime; try { processFrame(); } catch(e){ console.error(e); } }
+    requestAnimationFrame(onRAF); };
+  if (useVfc) video.requestVideoFrameCallback(onVF); else requestAnimationFrame(onRAF);
+}
+
+/* ================= 逐張畫面處理 ================= */
+function pickLeg(pts){
+  if (S.side === "L" || S.side === "R") { curLeg = S.side; return curLeg; }
+  const v = k => Math.min.apply(null, LEGS[k].map(i => pts[i] ? pts[i].v : 0));
+  const other = curLeg === "L" ? "R" : "L";
+  if (v(other) > v(curLeg) + 0.15) curLeg = other;
+  return curLeg;
+}
+let lastSeeKey = "", lastHud = "";
+function processFrame(){
+  const W = video.videoWidth, H = video.videoHeight;
+  if (!W || !landmarker) return;
+  if (cv.width !== W || cv.height !== H) layout();
+  let ts = performance.now(); if (ts <= lastTs) ts = lastTs + 1; lastTs = ts;
+  const res = landmarker.detectForVideo(video, ts);
+  const tl = ts; lastTl = tl;
+  ctx.clearRect(0, 0, W, H);
+
+  const lm = res && res.landmarks && res.landmarks[0];
+  let ok = false, pts = null, leg = curLeg, a = null;
+  vis = [0,0,0];
+  if (lm) {
+    pts = lm.map(l => ({ x:l.x*W, y:l.y*H, v:l.visibility == null ? 0 : l.visibility }));
+    leg = pickLeg(pts);
+    const idx = LEGS[leg];
+    const h = pts[idx[0]], k = pts[idx[1]], an = pts[idx[2]];
+    vis = [h.v, k.v, an.v];
+    ok = Math.min(vis[0], vis[1], vis[2]) >= MIN_VIS;
+    if (ok) { const raw = angleAt([h.x,h.y],[k.x,k.y],[an.x,an.y]); if (Number.isFinite(raw)) sm = (sm == null) ? raw : sm*(1-SMOOTH) + raw*SMOOTH; }
+  }
+  if (!ok) sm = null;
+  a = ok ? sm : NaN;
+  const was = seeOk; seeOk = ok;
+  const key = vis.map(v => v >= MIN_VIS ? 1 : 0).join("");
+  if (key !== lastSeeKey || was !== ok) { lastSeeKey = key; refresh(); }
+  if (pts) drawLeg(pts, leg, ok ? sm : null, ok, W, H);
+
+  // 提示
+  let msg = "";
+  if (!lm) msg = "找不到人。請確認手機橫放、腿有入鏡、光線足夠。";
+  else if (!ok) msg = "看不清楚" + (leg === "L" ? "左" : "右") + "腿的髖、膝、踝，請調整手機位置或清除遮擋。";
+  if (window.innerHeight > window.innerWidth && mode === "idle") msg = "請把手機橫過來放。";
+  const b = $("banner"); if (msg && mode !== "count") { b.textContent = msg; b.classList.add("show"); } else b.classList.remove("show");
+
+  // 校正
+  if (mode === "cal" && ok) updateCal(sm, tl);
+  // 試做 / 正式
+  if (mode === "practice" || mode === "formal") {
+    if (mode === "formal") {
+      T.frames++; loss.update(tl, ok);
+      if (lm) { T.visSum[0] += vis[0]; T.visSum[1] += vis[1]; T.visSum[2] += vis[2]; T.visN++; }
+      if (tl - T.lastSample >= 200) { T.lastSample = tl; T.series.t.push(+((tl - T.t0)/1000).toFixed(2)); T.series.a.push(ok ? +sm.toFixed(1) : null); }
+      if ((tl - T.t0) / 1000 >= MAX_SEC) endFormal("設備或畫面出問題（超過最長時間自動停止）");
+    }
+    if (ok) {
+      if (mode === "formal") T.ok++;
+      const ev = rc.step(sm, tl);
+      if (ev && mode === "practice") { beep(880, 0.1); vib(25); }
+    } else rc.interrupt();
+  }
+  // HUD
+  let st = "", ang = ok ? Math.round(sm) + "°" : "--";
+  if (mode === "cal" && cal) st = cal.t0 == null ? "校正中，等待看到腿" : "校正中，剩 " + Math.max(0, Math.ceil(CAL_SEC - (tl - cal.t0)/1000)) + " 秒";
+  else if (mode === "practice") st = "試做中";
+  else if (mode === "formal") st = "測試中 " + fmtTime((tl - T.t0)/1000);
+  const hud = st + "|" + ang;
+  if (hud !== lastHud) { lastHud = hud; $("hudState").textContent = st; $("hudAngle").textContent = "膝蓋 " + ang; }
+  if (mode === "practice") $("hudCenter").innerHTML = '<div class="big">' + rc.count + '</div><div class="mid">程式數到的次數</div>';
+}
+
+function drawLeg(pts, leg, ang, ok, W, H){
+  const lw = Math.max(3, W/320), idx = LEGS[leg];
+  const h = pts[idx[0]], k = pts[idx[1]], a = pts[idx[2]];
+  if (!h || !k || !a) return;
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  const col = ok ? "#3cc3dc" : "#f0a15a";
+  ctx.strokeStyle = col; ctx.lineWidth = lw*1.8;
+  ctx.beginPath(); ctx.moveTo(h.x,h.y); ctx.lineTo(k.x,k.y); ctx.lineTo(a.x,a.y); ctx.stroke();
+  ctx.fillStyle = col;
+  for (const p of [h,k,a]) { ctx.beginPath(); ctx.arc(p.x,p.y,lw*2.4,0,Math.PI*2); ctx.fill(); }
+  if (!ok || ang == null || !Number.isFinite(ang)) return;
+  const a1 = Math.atan2(h.y-k.y, h.x-k.x), a2 = Math.atan2(a.y-k.y, a.x-k.x);
+  let d = a2 - a1; while (d > Math.PI) d -= 2*Math.PI; while (d <= -Math.PI) d += 2*Math.PI;
+  const r = Math.max(24, W/16);
+  ctx.lineWidth = lw; ctx.strokeStyle = "#fff";
+  ctx.beginPath(); ctx.arc(k.x,k.y,r,a1,a1+d,d<0); ctx.stroke();
+  const u1 = [Math.cos(a1),Math.sin(a1)], u2 = [Math.cos(a2),Math.sin(a2)];
+  let bx = u1[0]+u2[0], by = u1[1]+u2[1]; const bl = Math.hypot(bx,by);
+  if (bl < 0.2) { bx = -u1[1]; by = u1[0]; } else { bx /= bl; by /= bl; }
+  const fs = Math.round(W/26); ctx.font = "700 "+fs+"px system-ui,sans-serif";
+  const txt = Math.round(ang)+"°", tw = ctx.measureText(txt).width;
+  const lx = clamp(k.x+bx*r*1.9, tw/2+10, W-tw/2-10), ly = clamp(k.y+by*r*1.9, fs, H-fs/2);
+  ctx.fillStyle = "rgba(8,18,22,.78)"; ctx.fillRect(lx-tw/2-8, ly-fs*0.85, tw+16, fs*1.25);
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillText(txt, lx, ly);
+}
+
+/* ================= 校正 ================= */
+function startCal(){
+  if (L.locked || mode !== "idle" || !running) return;
+  cal = { t0:null, min:999, max:-1 };
+  S.calInfo = null; saveState();
+  $("hudCenter").hidden = false;
+  $("hudCenter").innerHTML = '<div class="mid">請長輩慢慢做 2～3 次完整屈伸</div>';
+  setMode("cal");
+}
+function updateCal(a, tl){
+  if (cal.t0 == null) cal.t0 = tl;
+  cal.min = Math.min(cal.min, a); cal.max = Math.max(cal.max, a);
+  const el = (tl - cal.t0)/1000;
+  $("calBarI").style.width = clamp(el/CAL_SEC*100, 0, 100) + "%";
+  if (el >= CAL_SEC) finishCal();
+}
+function cancelCal(){ cal = null; $("hudCenter").hidden = true; setMode("idle"); }
+function finishCal(){
+  const range = cal.max - cal.min;
+  const info = { min:cal.min, max:cal.max, range, secs:CAL_SEC, guard:false, tooSmall:false };
+  if (range < 15) { info.tooSmall = true; S.flex = DEF_FLEX; S.ext = DEF_EXT; S.adj = 0; }
+  else {
+    S.flex = clamp(Math.round(cal.min + range*0.35), 30, 170);
+    S.ext = clamp(Math.round(cal.max - range*0.2), 60, 180);
+    if (S.ext < S.flex + 10) { S.ext = Math.min(180, S.flex + 10); info.guard = true; }
+    S.adj = 0;
+  }
+  S.calInfo = info; saveState();
+  cal = null; $("hudCenter").hidden = true; beep(990, 0.25); vib(80);
+  setMode("idle"); renderCal();
+}
+function adjust(dir){   // dir>0 放寬；dir<0 嚴格
+  if (L.locked || !S.calInfo || S.calInfo.tooSmall) return;
+  let f = S.flex + 5*dir, e = S.ext - 5*dir;
+  f = clamp(f, 30, 170); e = clamp(e, 60, 180);
+  if (e < f + 10) { toast("不能再調了：兩個標準至少要差 10°。"); return; }
+  S.flex = f; S.ext = e; S.adj += dir; saveState(); renderCal();
+  toast(dir > 0 ? "已放寬：彎 ≤ " + f + "°、伸 ≥ " + e + "°" : "已變嚴格：彎 ≤ " + f + "°、伸 ≥ " + e + "°");
+}
+function startPractice(){
+  if (mode !== "idle" || !running) return;
+  rc.reset(performance.now()); sm = null;
+  $("hudCenter").hidden = false; $("hudCenter").innerHTML = '<div class="big">0</div><div class="mid">程式數到的次數</div>';
+  practiceStart = performance.now();
+  setMode("practice");
+}
+function stopPractice(){
+  if (mode !== "practice") return;
+  const n = rc.count;
+  $("hudCenter").hidden = true; setMode("idle");
+  toast("試做結束：程式數到 " + n + " 次（不存檔）", 5000);
+}
+function lockRule(){
+  if (L.locked || !S.calInfo || S.calInfo.tooSmall) return;
+  if (!confirm("鎖定後，正式測試時不能再改標準。要鎖定嗎？")) return;
+  const params = { flex:S.flex, ext:S.ext, debounce:DEBOUNCE, minCycle:MIN_CYCLE, smooth:SMOOTH };
+  L.locked = true; L.time = localStr(new Date()); L.params = params; L.id = fnv(JSON.stringify(params));
+  L.calInfo = S.calInfo; L.history.push({ time:L.time, action:"lock", id:L.id, params, adj:S.adj });
+  saveLock(); refresh(); showStep(2);
+}
+function unlockRule(){
+  if (!L.locked) return;
+  if (rounds.length && !confirm("已經有正式回合的紀錄了。研究設計是鎖定後不再改標準，確定還要重新設定嗎？")) return;
+  const why = prompt("請寫下為什麼要重新設定（會留下紀錄）：");
+  if (!why || !why.trim()) return;
+  L.history.push({ time:localStr(new Date()), action:"unlock", reason:why.trim(), id:L.id });
+  L.locked = false; saveLock(); refresh(); showStep(2);
+}
+
+/* ================= 正式回合 ================= */
+function lastEnd(filter){
+  let best = null;
+  for (const r of rounds) if (filter(r) && (!best || r.end_ms > best.end_ms)) best = r;
+  return best;
+}
+function startFormal(){
+  if (mode !== "idle" || gateIssues().length) return;
+  if ((S.session > 3 || S.round > 2) && !confirm("研究設計是 3 次測試、每次 2 回合。現在是第 " + S.session + " 次第 " + S.round + " 回合，還要開始嗎？")) return;
+  if (rounds.some(r => r.session === S.session && r.round === S.round) && !confirm("第 " + S.session + " 次第 " + S.round + " 回合已經有紀錄了，還要再新增一筆嗎？")) return;
+  if (rounds.some(r => r.side !== S.side) && !confirm("腿的側別和之前的回合不同。研究設計是全程固定同一側，還要開始嗎？")) return;
+  const sameS = lastEnd(r => r.session === S.session);
+  if (sameS) {
+    const mins = (Date.now() - sameS.end_ms) / 60000;
+    if (mins < REST_SEC/60 && !confirm("距離上一回合結束只過了約 " + mins.toFixed(1) + " 分鐘。建議讓長輩休息 5～10 分鐘，還要開始嗎？")) return;
+  }
+  const earlier = lastEnd(r => r.session < S.session);
+  if (earlier && !sameS) {
+    const hrs = (Date.now() - earlier.end_ms) / 3600000;
+    if (hrs < 24 && !confirm("距離上一次測試只過了約 " + hrs.toFixed(1) + " 小時。兩次測試之間至少要間隔 24 小時，還要開始嗎？")) return;
+  }
+  unlockAudio();
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  setMode("count");
+  let n = 3;
+  const hc = $("hudCenter"); hc.hidden = false;
+  const tick = () => {
+    if (mode !== "count") return;
+    if (n > 0) { hc.innerHTML = '<div class="big">' + n + '</div><div class="mid">準備開始</div>'; beep(660, 0.1); n--; cdH = setTimeout(tick, 1000); }
+    else { hc.hidden = true; beep(990, 0.3); beginFormal(); }
+  };
+  tick();
+}
+function beginFormal(){
+  const now = performance.now();
+  rc.reset(now); loss.reset(); sm = null;
+  Object.assign(T, { t0:now, taps:[], tapSrc:[], series:{t:[],a:[]}, lastSample:-1e9, frames:0, ok:0, visSum:[0,0,0], visN:0,
+    startLocal:localStr(new Date()), startMs:Date.now() });
+  const ss = sess();
+  if (ss.setupMin === "" && ss.camAt) { ss.setupMin = Math.max(1, Math.round((Date.now() - ss.camAt)/60000)); saveSess(); $("setupMin").value = ss.setupMin; }
+  $("tapN").textContent = "0";
+  setMode("formal");
+}
+function tapNow(src){
+  if (mode !== "formal") return;
+  T.taps.push(+((performance.now() - T.t0)/1000).toFixed(2)); T.tapSrc.push(src);
+  $("tapN").textContent = T.taps.length; vib(20); beep(1200, 0.04);
+  if (T.taps.length === S.target) { beep(1180, 0.25); toast("已經 " + S.target + " 下了（上限）。請讓長輩休息，按「做完了」。", 6000); }
+}
+function undoTap(){ if (mode === "formal" && T.taps.length) { T.taps.pop(); T.tapSrc.pop(); $("tapN").textContent = T.taps.length; } }
+function endFormal(reason){
+  if (mode !== "formal") return;
+  const endAt = lastTl || performance.now();
+  loss.finish(endAt);
+  const evs = rc.events.map(e => ({ time:+e.time.toFixed(2), rom:+e.rom.toFixed(1), cycle:+e.cycle.toFixed(2) }));
+  pending = {
+    reason, startLocal:T.startLocal, startMs:T.startMs, endMs:Date.now(), dur:(endAt - T.t0)/1000,
+    events:evs, rejected:rc.rejected, taps:T.taps.slice(), tapSrc:T.tapSrc.slice(), series:T.series,
+    frames:T.frames, ok:T.ok, lossEp:loss.episodes, lossMax:loss.longest/1000,
+    visMean:T.visN ? T.visSum.map(v => v/T.visN) : [NaN,NaN,NaN],
+    pid:S.pid.trim(), side:S.side, session:S.session, round:S.round, target:S.target, rule:Object.assign({}, rule()), w:video.videoWidth, h:video.videoHeight
+  };
+  setMode("idle"); beep(660, 0.2); setTimeout(() => beep(520, 0.25), 220); vib([80,60,80]);
+  $("hudCenter").hidden = true;
+  renderPost(); showStep(4);
+}
+
+/* ================= ④ 結果 ================= */
+function renderPost(){
+  const has = !!pending, hasRes = !!lastSaved && !pending;
+  $("emptyPost").hidden = has || hasRes;
+  $("postBox").hidden = !has;
+  $("resultBox").hidden = !hasRes;
+  if (!has) return;
+  const p = pending;
+  $("postInfo").textContent = "第 " + p.session + " 次・第 " + p.round + " 回合；做了 " + p.dur.toFixed(0) + " 秒。按鍵次數和程式的次數，儲存後才會顯示。";
+  $("typed").value = "";
+  $("typedNote").textContent = "請憑現場的印象填。儲存時會和你用遙控器按的次數對照；若兩個數字不一樣，研究規則是以按鍵次數為準，並記錄這次不一致。";
+  $("reason").value = p.reason.indexOf("做完") === 0 ? "做完預定次數" : (p.reason.indexOf("不舒服") === 0 ? "長輩不舒服（疼痛、頭暈、呼吸不適等）" : (p.reason.indexOf("設備") === 0 ? "設備或畫面出問題" : ""));
+  const autoSee = p.frames > 0 && (p.ok/p.frames) >= 0.9 && p.lossMax <= 0.5;
+  p.autoSee = autoSee ? "是" : "否";
+  $("autoSee").textContent = "程式的觀察：畫面有效比例 " + (p.frames ? (p.ok/p.frames*100).toFixed(0) : 0) + "%，看不見的情形 " + p.lossEp + " 次，最長 " + p.lossMax.toFixed(1) + " 秒（程式建議答「" + (autoSee ? "有" : "沒有") + "」）。請依你在現場看到的情形回答。";
+  setSeg("segSee", ""); onSee();
+  setSeg("segSteps", "");
+  $("notes").value = ""; $("postMsg").hidden = true;
+  document.querySelectorAll("#seeChips input").forEach(c => c.checked = false);
+}
+function setSeg(id, v){ document.querySelectorAll("#"+id+" button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v)); }
+function getSeg(id){ const b = document.querySelector("#"+id+' button[aria-pressed="true"]'); return b ? b.dataset.v : ""; }
+function onSee(){ $("seeWhy").hidden = getSeg("segSee") !== "否"; }
+
+function saveRound(){
+  if (!pending) return;
+  const p = pending, msg = $("postMsg");
+  const typedRaw = $("typed").value.trim();
+  const typed = typedRaw === "" ? null : Number(typedRaw);
+  if (typed == null || !Number.isFinite(typed) || typed < 0 || Math.round(typed) !== typed) { msg.hidden = false; msg.textContent = "請填你自己數的總次數（0 以上的整數）。"; return; }
+  if (!$("reason").value) { msg.hidden = false; msg.textContent = "請選擇這一回合是怎麼結束的。"; return; }
+  const see = getSeg("segSee"), stepsOk = getSeg("segSteps");
+  if (!see || !stepsOk) { msg.hidden = false; msg.textContent = "請回答「有沒有全程看得見」和「三件事順不順利」。"; return; }
+  const why = see === "否" ? Array.from(document.querySelectorAll("#seeChips input:checked")).map(c => c.value) : [];
+  if (see === "否" && !why.length && !$("notes").value.trim()) { msg.hidden = false; msg.textContent = "選了「沒有」，請勾選原因，或在補充說明裡寫下原因。"; return; }
+  const manual = p.taps.length, match = typed === manual;
+  if (!match && !confirm("你填的是 " + typed + " 下，按鍵記了 " + manual + " 下，兩者不一致。\n研究規則以按鍵次數 " + manual + " 為準，並記錄這次不一致。\n確定儲存嗎？")) return;
+  const ai = p.events.length, diff = ai - manual, tol = Math.max(1, manual*0.1);
+  const usable = (see === "是" && Math.abs(diff) <= tol + 1e-9) ? "是" : "否";
+  const done = ($("reason").value === "做完預定次數" || $("reason").value === "長輩累了，提前結束") ? "是" : "否";
+  const rec = {
+    id:Date.now(), pid:p.pid, session:p.session, round:p.round, side:p.side, start_local:p.startLocal, start_ms:p.startMs, end_ms:p.endMs,
+    duration_s:+p.dur.toFixed(1), manual_count:manual, typed_total:typed, taps_match:match ? "是" : "否", taps_diff:typed - manual,
+    tap_remote:p.tapSrc.filter(x => x==="remote").length, tap_screen:p.tapSrc.filter(x => x==="screen").length, tap_keyboard:p.tapSrc.filter(x => x==="keyboard").length,
+    ai_count:ai, diff, pct: manual > 0 ? +(Math.abs(diff)/manual*100).toFixed(1) : "", tol:+tol.toFixed(1),
+    recog_ok:see, recog_auto:p.autoSee, recog_reason:why.join("、"), usable, steps_ok:stepsOk, exported:false,
+    stop_reason:$("reason").value, completed:done, notes:$("notes").value.trim(), cause:[], cause_note:"",
+    valid_ratio:p.frames ? +(p.ok/p.frames*100).toFixed(1) : "", loss_episodes:p.lossEp, loss_max_s:+p.lossMax.toFixed(2),
+    rom_median:+median(p.events.map(e => e.rom)).toFixed(1), jitter_rejected:p.rejected,
+    flex:p.rule.flex, ext:p.rule.ext, lock_id:L.id, lock_time:L.time, app:APP_VERSION, mp:MP_VERSION, res:p.w+"x"+p.h, facing:camInfo.facing || facing, target:p.target,
+    series:p.series, ai_times:p.events.map(e => e.time), tap_times:p.taps
+  };
+  rounds.push(rec); saveRounds();
+  lastSaved = rec; pending = null;
+  restUntil = Date.now() + REST_SEC*1000;
+  // 自動前進到下一回合
+  if (S.round === 1) S.round = 2; else if (S.session < 3) { S.session++; S.round = 1; }
+  saveState(); syncFields(); renderResult(rec); renderPost(); renderOverview(); refresh(); showStep(4);
+}
+function discardRound(){
+  if (!pending) return;
+  if (!confirm("確定這一回合不要了嗎？資料會被丟掉，無法救回。")) return;
+  const why = prompt("請寫下捨棄的原因（會留下紀錄）：");
+  if (!why || !why.trim()) return;
+  discards.push({ time:localStr(new Date()), pid:pending.pid, session:pending.session, round:pending.round, dur:+pending.dur.toFixed(1), reason:why.trim() });
+  saveDisc(); pending = null; renderPost(); refresh(); showStep(3);
+}
+function renderResult(r){
+  $("resTitle").textContent = "第 " + r.session + " 次・第 " + r.round + " 回合的結果";
+  $("rMan").textContent = r.manual_count; $("rAi").textContent = r.ai_count;
+  $("rDiff").textContent = (r.diff > 0 ? "+" : "") + r.diff;
+  const v = $("rVerdict");
+  const kind = r.diff === 0 ? "完全一樣" : (r.diff < 0 ? "程式少數了 " + (-r.diff) + " 下（漏算）" : "程式多數了 " + r.diff + " 下（多算）");
+  v.className = "verdict " + (r.usable === "是" ? "good" : "warn");
+  v.textContent = kind + "。這回合" + (r.usable === "是" ? "算「可用回合」。" : "不算「可用回合」" + (r.recog_ok === "否" ? "（三個點沒有全程看得見）。" : "（差距超過可容許的 " + r.tol + " 下）。"));
+  $("causeBox").hidden = r.diff === 0 && r.recog_ok === "是";
+  document.querySelectorAll("#causeChips input").forEach(c => c.checked = false);
+  $("causeNote").value = "";
+  $("btnNext").textContent = (S.session > 3 || (r.session === 3 && r.round === 2)) ? "看總覽" : "回到準備，做下一回合";
+  requestAnimationFrame(() => drawChart($("chartRound"), r));
+  tickRest(); renderPost();
+}
+function saveCause(){
+  if (!lastSaved) return;
+  lastSaved.cause = Array.from(document.querySelectorAll("#causeChips input:checked")).map(c => +c.value);
+  lastSaved.cause_note = $("causeNote").value.trim(); saveRounds();
+}
+function tickRest(){
+  const left = Math.ceil((restUntil - Date.now())/1000);
+  const t = left > 0 ? "請讓長輩休息：還有 " + fmtTime(left) + "（建議 5～10 分鐘）" : (restUntil ? "休息時間夠了，可以做下一回合。" : "");
+  $("restNote").textContent = t; $("restNote2").textContent = t;
+}
+setInterval(tickRest, 1000);
+
+function drawChart(c, r){
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth || 320, h = c.clientHeight || 210;
+  c.width = Math.round(w*dpr); c.height = Math.round(h*dpr);
+  const g = c.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
+  const t = r.series.t, a = r.series.a;
+  const vals = a.filter(v => v != null);
+  const lo = Math.max(0, Math.floor((Math.min(r.flex-10, ...(vals.length ? vals : [r.flex])) - 5)/10)*10);
+  const hi = Math.min(190, Math.ceil((Math.max(r.ext+10, ...(vals.length ? vals : [r.ext])) + 5)/10)*10);
+  const dur = Math.max(1, r.duration_s, t.length ? t[t.length-1] : 1);
+  const X0 = 38, X1 = w-8, Y0 = 12, Y1 = h-26;
+  const X = s => X0 + (s/dur)*(X1-X0), Y = v => Y1 - (v-lo)/(hi-lo)*(Y1-Y0);
+  g.font = "12px system-ui,sans-serif"; g.fillStyle = "#51656c"; g.strokeStyle = "#e1e9eb"; g.lineWidth = 1;
+  for (let v = lo; v <= hi; v += 20) { g.beginPath(); g.moveTo(X0,Y(v)); g.lineTo(X1,Y(v)); g.stroke(); g.textAlign = "right"; g.fillText(v+"°", X0-4, Y(v)+4); }
+  const step = dur > 120 ? 30 : (dur > 40 ? 10 : 5); g.textAlign = "center";
+  for (let s = 0; s <= dur; s += step) g.fillText(s+"秒", X(s), h-8);
+  g.setLineDash([6,4]); g.lineWidth = 1.5;
+  g.strokeStyle = "#1b7a36"; g.beginPath(); g.moveTo(X0,Y(r.flex)); g.lineTo(X1,Y(r.flex)); g.stroke();
+  g.strokeStyle = "#a64b06"; g.beginPath(); g.moveTo(X0,Y(r.ext)); g.lineTo(X1,Y(r.ext)); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = "#0b7285"; g.lineWidth = 2; g.beginPath(); let pen = false;
+  for (let i = 0; i < t.length; i++) { if (a[i] == null) { pen = false; continue; } if (!pen) { g.moveTo(X(t[i]), Y(a[i])); pen = true; } else g.lineTo(X(t[i]), Y(a[i])); }
+  g.stroke();
+  g.fillStyle = "#12262d";
+  for (const s of r.ai_times) { const x = X(s); g.beginPath(); g.moveTo(x-5,Y0); g.lineTo(x+5,Y0); g.lineTo(x,Y0+9); g.closePath(); g.fill(); }
+  g.strokeStyle = "#b42318"; g.lineWidth = 2;
+  for (const s of r.tap_times) { const x = X(s); g.beginPath(); g.moveTo(x,Y1-14); g.lineTo(x,Y1); g.stroke(); }
+}
+
+/* ================= ⑤ 總覽 ================= */
+function judge(rs){
+  const n = rs.length, usable = rs.filter(r => r.usable === "是").length, flow = rs.filter(flowOk).length;
+  let verdict = "", cls = "warn";
+  if (n >= 6) {
+    if (usable >= 5 && flow >= 5) { verdict = "在這位長輩與這樣的拍攝條件下「可行」"; cls = "good"; }
+    else if (usable <= 2 || flow <= 2) verdict = "「尚不可行」（請說明原因）";
+    else verdict = "「部分可行」（請說明沒達成的原因）";
+  }
+  return { n, usable, flow, verdict, cls };
+}
+function renderOverview(){
+  const tb = $("rows");
+  if (!rounds.length) tb.innerHTML = '<tr><td colspan="7" class="hint">還沒有紀錄</td></tr>';
+  else tb.innerHTML = rounds.map(r => "<tr><td>" + r.session + "-" + r.round + "</td><td>" + r.manual_count + "</td><td>" + r.ai_count + "</td><td>" + (r.diff > 0 ? "+" : "") + r.diff + "</td><td>" + (r.recog_ok === "是" ? "✔" : "✘") + "</td><td>" + (r.usable === "是" ? "✔" : "✘") + "</td><td>" + (flowOk(r) ? "✔" : (r.steps_ok === "是" && !r.exported ? "待下載" : "✘")) + "</td></tr>").join("");
+  const j = judge(rounds);
+  let html = "<p><b>已記錄 " + j.n + " / 6 回合。</b>可用回合 " + j.usable + " 個；流程順利完成 " + j.flow + " 個。</p>";
+  if (j.verdict) html += '<div class="verdict ' + j.cls + '">綜合判斷：' + j.verdict + '。此判斷只適用於這位長輩，不能推到其他人。</div>' + (j.n > 6 ? '<p class="hint">回合數超過 6，請與指導教授討論怎麼判斷。</p>' : "");
+  else html += '<p class="hint">做滿 6 個回合後，這裡會顯示綜合判斷。</p>';
+  const pendingDl = rounds.filter(r => !r.exported).length;
+  if (pendingDl) html += '<div class="callout warn">有 ' + pendingDl + ' 個回合還沒下載紀錄表，流程還不算完成。</div>';
+  $("judge").innerHTML = html;
+  // 動作範圍
+  const bySess = {};
+  rounds.forEach(r => { (bySess[r.session] = bySess[r.session] || []).push(r.rom_median); });
+  const keys = Object.keys(bySess);
+  $("romBox").innerHTML = keys.length ? keys.map(k => "第 " + k + " 次：每次動作的活動角度，中位數約 " + median(bySess[k]).toFixed(0) + "°（" + bySess[k].map(v => Math.round(v)+"°").join("、") + "）").join("<br>") + '<br><span class="hint">動作幅度變小時，程式比較容易漏數。這裡只描述，不做因果推論。</span>' : "還沒有紀錄";
+}
+
+/* ================= 匯出 ================= */
+const COLS = [
+  ["研究代碼", r => r.pid], ["測試日期時間", r => r.start_local], ["第幾次測試", r => r.session], ["第幾回合", r => r.round],
+  ["動作側別", r => r.side === "L" ? "左" : "右"],
+  ["人工次數（以按鍵為準）", r => r.manual_count], ["程式次數", r => r.ai_count],
+  ["差異（程式減人工）", r => r.diff], ["差異占人工次數（%）", r => r.pct], ["容許差異（次）", r => r.tol],
+  ["三個關節是否全程看得見", r => r.recog_ok], ["是否為可用回合", r => r.usable],
+  ["架設、辨識、記錄是否順利", r => r.steps_ok], ["紀錄已下載（匯出步驟）", r => r.exported ? "是" : "否"], ["流程是否完成（四個步驟）", r => flowOk(r) ? "是" : "否"],
+  ["回合怎麼結束的", r => r.stop_reason], ["是否順利做完", r => r.completed],
+  ["看不見的原因", r => r.recog_reason], ["漏算或多算的原因", r => (r.cause || []).map(i => CAUSES[i]).join("、") + (r.cause_note ? "（" + r.cause_note + "）" : "")],
+  ["補充說明", r => r.notes],
+  ["按鍵次數與填寫總數是否一致", r => r.taps_match], ["填寫的人工總數", r => r.typed_total], ["填寫減按鍵（次）", r => r.taps_diff],
+  ["遙控器按鍵數", r => r.tap_remote], ["螢幕按鍵數", r => r.tap_screen], ["鍵盤按鍵數", r => r.tap_keyboard],
+  ["本回合時間（秒）", r => r.duration_s], ["畫面有效比例（%）", r => r.valid_ratio], ["看不見的次數", r => r.loss_episodes], ["最長看不見（秒）", r => r.loss_max_s],
+  ["動作活動範圍中位數（度）", r => r.rom_median], ["被濾掉的抖動（次）", r => r.jitter_rejected],
+  ["測試前狀況", r => sess(r.session).pre], ["上次測試後不適是否超過24小時", r => ({ no:"否", yes:"是" })[sess(r.session).disc] || ""],
+  ["拍攝條件", r => sess(r.session).cond], ["架設時間（分鐘）", r => sess(r.session).setupMin],
+  ["本次匯出嘗試次數", r => sess(r.session).tries], ["本次匯出失敗次數", r => sess(r.session).fails], ["本次測試總結", r => sess(r.session).summary],
+  ["彎曲標準（度）", r => r.flex], ["伸直標準（度）", r => r.ext], ["規則編號", r => r.lock_id], ["規則鎖定時間", r => r.lock_time],
+  ["程式版本", r => r.app], ["姿態模型庫版本", r => r.mp], ["實際解析度", r => r.res], ["鏡頭", r => r.facing === "user" ? "前鏡頭" : "後鏡頭"], ["每回合上限", r => r.target]
+];
+function saveFile(name, blob){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function downloadCsv(){
+  if (!rounds.length) { toast("還沒有紀錄可以下載。"); return; }
+  const used = new Set(rounds.map(r => r.session));
+  used.forEach(n => { sess(n).tries++; });
+  const before = rounds.map(r => r.exported);
+  rounds.forEach(r => { r.exported = true; });
+  try {
+    const lines = [COLS.map(c => csvCell(c[0])).join(",")].concat(rounds.map(r => COLS.map(c => csvCell(c[1](r))).join(",")));
+    saveFile("膝屈伸紀錄_" + (rounds[0].pid || "未命名").replace(/[^\w\u4e00-\u9fff-]+/g, "_") + "_" + stamp(new Date()) + ".csv", new Blob(["\ufeff" + lines.join("\r\n")], { type:"text/csv;charset=utf-8" }));
+    saveRounds(); saveSess();
+    toast("已下載紀錄表。", 3500);
+  } catch(e){ rounds.forEach((r,i) => { r.exported = before[i]; }); used.forEach(n => { sess(n).fails++; }); saveSess(); toast("下載失敗：" + (e && e.message), 6000); }
+  renderOverview();
+}
+function backup(){
+  try {
+    saveFile("膝屈伸備份_" + stamp(new Date()) + ".json", new Blob([JSON.stringify({ app:APP_VERSION, at:localStr(new Date()), state:S, lock:L, rounds, sessions, discards })], { type:"application/json" }));
+    toast("已存好備份檔。");
+  } catch(e){ toast("備份失敗：" + (e && e.message), 6000); }
+}
+function restore(file){
+  const fr = new FileReader();
+  fr.onload = () => {
+    try {
+      const o = JSON.parse(fr.result);
+      if (!o || !Array.isArray(o.rounds) || !o.sessions || !o.lock) throw new Error("這不是本程式的備份檔");
+      if (!confirm("還原會取代這支手機上目前的所有紀錄，確定嗎？")) return;
+      rounds = o.rounds; sessions = o.sessions; L = o.lock; discards = o.discards || [];
+      Object.assign(S, o.state || {});
+      saveRounds(); saveSess(); saveLock(); saveDisc(); saveState();
+      syncFields(); renderOverview(); refresh(); toast("已還原。");
+    } catch(e){ toast("還原失敗：" + (e && e.message), 6000); }
+  };
+  fr.readAsText(file);
+}
+function clearAll(){
+  if (!confirm("這會刪掉這支手機上所有回合紀錄、鎖定的標準與備註，而且無法復原。\n建議先下載紀錄表和備份檔。\n確定要清除嗎？")) return;
+  if (!confirm("再確認一次：真的要全部清除嗎？")) return;
+  [K_STATE, K_ROUNDS, K_LOCK, K_SESS, K_DISC].forEach(k => { try { localStorage.removeItem(k); } catch(e){} });
+  location.reload();
+}
+
+/* ================= 藍牙遙控器 ================= */
+const REMOTE_KEYS = ["Enter","NumpadEnter","PageDown","PageUp","ArrowRight","ArrowLeft","AudioVolumeUp","AudioVolumeDown","VolumeUp","VolumeDown","MediaPlayPause","MediaTrackNext","MediaTrackPrevious"];
+let learning = false, remoteLast = 0, remoteKey = "", remoteAt = 0;
+const keyId = e => (e.code && e.code !== "Unidentified") ? e.code : e.key;
+function renderRemote(){
+  let t = S.remoteKeys.length ? "已設定遙控器按鍵。" : "尚未特別設定，會先用常見的遙控器按鍵。";
+  if (remoteAt) t += "最近收到：" + new Date(remoteAt).toLocaleTimeString() + "。";
+  if (learning) t = "請現在按一下遙控器的按鈕…";
+  $("remoteStat").textContent = t;
+  $("btnRemote").textContent = learning ? "取消設定" : "測試／設定遙控器";
+}
+document.addEventListener("keydown", e => {
+  const inField = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+  if (learning) {
+    e.preventDefault(); e.stopPropagation();
+    if (e.key !== "Escape") { const id = keyId(e); if (!S.remoteKeys.includes(id)) S.remoteKeys.push(id); remoteAt = Date.now(); saveState(); beep(880, 0.15); toast("設定好了（收到按鍵 " + id + "）"); }
+    learning = false; renderRemote(); return;
+  }
+  if (inField) return;
+  if (mode === "formal" && e.code === "Space") { e.preventDefault(); tapNow("keyboard"); return; }
+  const keys = REMOTE_KEYS.concat(S.remoteKeys);
+  if (!(keys.includes(e.code) || keys.includes(e.key))) return;
+  e.preventDefault(); e.stopPropagation();
+  if (e.repeat) return;
+  remoteAt = Date.now(); renderRemote();
+  const now = performance.now();
+  if (mode === "formal") { if (now - remoteLast < 250) return; remoteLast = now; tapNow("remote"); }
+  else { beep(880, 0.15); toast("收到遙控器了 ✔（正式回合進行中才會計次）", 2500); }
+}, true);
+
+/* ================= 事件綁定 ================= */
+function bindSeg(id, fn){ document.querySelectorAll("#"+id+" button").forEach(b => b.addEventListener("click", () => fn(b.dataset.v))); }
+bindSeg("segSide", v => { if (rounds.length && S.side && v !== S.side && !confirm("研究設計是全程固定同一側，確定要改嗎？")) return; S.side = v; saveState(); refresh(); });
+bindSeg("segSession", v => { S.session = +v; saveState(); syncFields(); refresh(); });
+bindSeg("segRound", v => { S.round = +v; saveState(); refresh(); });
+bindSeg("segTarget", v => { S.target = +v; saveState(); refresh(); });
+bindSeg("segDisc", v => { sess().disc = v; saveSess(); refresh(); });
+bindSeg("segSee", v => { setSeg("segSee", v); onSee(); });
+bindSeg("segSteps", v => setSeg("segSteps", v));
+$("pid").addEventListener("input", e => { S.pid = e.target.value.trim(); saveState(); refresh(); });
+$("pre").addEventListener("input", e => { sess().pre = e.target.value; saveSess(); });
+$("cond").addEventListener("input", e => { sess().cond = e.target.value; saveSess(); });
+$("setupMin").addEventListener("input", e => { sess().setupMin = e.target.value === "" ? "" : Number(e.target.value); saveSess(); });
+$("summary").addEventListener("input", e => { sess().summary = e.target.value; saveSess(); });
+$("ckWarm").addEventListener("change", renderGate);
+$("ckFrame").addEventListener("change", renderGate);
+document.querySelectorAll("#steps button").forEach(b => b.addEventListener("click", () => showStep(+b.dataset.step)));
+$("to2").addEventListener("click", () => showStep(2));
+$("to3").addEventListener("click", () => showStep(3));
+$("btnCam").addEventListener("click", () => { if (running) closeCam(); else startCam(); });
+$("btnSwitch").addEventListener("click", () => { facing = facing === "environment" ? "user" : "environment"; startCam(); });
+$("btnCal").addEventListener("click", startCal);
+$("btnRecal").addEventListener("click", () => { S.calInfo = null; saveState(); renderCal(); });
+$("btnPractice").addEventListener("click", () => { if (mode === "practice") stopPractice(); else startPractice(); });
+$("btnLoose").addEventListener("click", () => adjust(1));
+$("btnTight").addEventListener("click", () => adjust(-1));
+$("btnLock").addEventListener("click", lockRule);
+$("btnUnlock").addEventListener("click", unlockRule);
+$("btnFormal").addEventListener("click", startFormal);
+$("btnTap").addEventListener("click", () => tapNow("screen"));
+$("btnUndo").addEventListener("click", undoTap);
+$("btnDone").addEventListener("click", () => { if (confirm("確定結束這一回合嗎？")) endFormal("做完預定次數"); });
+$("btnBad").addEventListener("click", () => endFormal("不舒服或安全疑慮，立即停止"));
+$("btnSave").addEventListener("click", saveRound);
+$("btnDiscard").addEventListener("click", discardRound);
+$("btnDl1").addEventListener("click", () => { downloadCsv(); });
+$("btnDl2").addEventListener("click", downloadCsv);
+$("btnNext").addEventListener("click", () => { $("ckWarm").checked = false; $("ckFrame").checked = false; showStep((lastSaved && lastSaved.session === 3 && lastSaved.round === 2) ? 5 : 1); });
+$("causeChips").addEventListener("change", saveCause);
+$("causeNote").addEventListener("input", saveCause);
+$("btnBackup").addEventListener("click", backup);
+$("fileRestore").addEventListener("change", e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ""; });
+$("btnClear").addEventListener("click", clearAll);
+$("btnRemote").addEventListener("click", () => { learning = !learning; renderRemote(); });
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState === "visible" && stream && navigator.wakeLock && !wakeLock) { try { wakeLock = await navigator.wakeLock.request("screen"); } catch(e){} }
+});
+window.addEventListener("beforeunload", e => { if (pending || mode === "formal" || mode === "count") { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("resize", () => { if (lastSaved && !pending && !$("resultBox").hidden) drawChart($("chartRound"), lastSaved); });
+
+/* ================= 初始化 ================= */
+if (/Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent)) $("camMsg").textContent = "你好像是在 LINE 或社群 App 裡開啟的，鏡頭和下載可能不能用。請改用 Chrome 或 Safari 開啟。";
+syncFields(); renderRemote(); renderOverview(); renderPost();
+if (lastSaved == null) $("emptyPost").hidden = false;
+showStep(S.step >= 1 && S.step <= 5 ? S.step : 1);
+})();
+</script>
+</body>
+</html>
